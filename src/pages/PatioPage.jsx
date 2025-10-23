@@ -27,7 +27,18 @@ const checkInVehicle = async ({ token, plate }) => {
     return response.json();
 }
 
+const checkOutVehicle = async ({ token, vehicleId }) => {
+    console.log(`Registrando saída para veículo: ${vehicleId}`);
+    const response = await fetch(`https://dummyjson.com/users/${vehicleId}`, {
+        metohd: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error("Falha ao registrar a saída.");
+    return response.json();
+};
+
 export default function PatioPage() {
+    const [checkingOutVehicle, setCheckingOutVehicle] = useState(null);
     const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentTime, setCurrentTime] = useState(new Date());
@@ -54,6 +65,20 @@ export default function PatioPage() {
         }
     });
 
+    const checkOutMutation = useMutation({
+        mutationFn: checkOutVehicle,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+            setCheckingOutVehicle(null);
+            alert("Saída registrada com sucesso!");
+        },
+        onError: (err) => alert(`Erro no check-out: ${err.message}`)
+    })
+
+    const handleConfirmCheckout = () => {
+        if (!checkingOutVehicle) return
+        checkOutMutation.mutate({ token, vehicleId: checkingOutVehicle.id })
+    }
     const onCheckInSubmit = (formData) => {
         checkInMutation.mutate({ token, plate: formData.plate });
     }
@@ -94,7 +119,11 @@ export default function PatioPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                 {filteredVehicles.map(vehicle => (
-                    <VehicleCard key={vehicle.id} vehicle={vehicle} currentTime={currentTime} onClick={() => console.log('Check-out para o veículo:', vehicle.id)} />
+                    <VehicleCard
+                        key={vehicle.id}
+                        vehicle={vehicle}
+                        currentTime={currentTime}
+                        onClick={() => setCheckingOutVehicle(vehicle)} />
                 ))}
             </div>
 
@@ -122,6 +151,34 @@ export default function PatioPage() {
                         {checkInMutation.isPending ? 'Registrando...' : 'Confirmar Entrada'}
                     </button>
                 </form>
+            </Modal>
+
+            <Modal
+                isOpen={!!checkingOutVehicle}
+                onClose={() => setCheckingOutVehicle(null)}
+                title="Confirmar Saída e Pagamento"
+            >
+                {checkingOutVehicle && (
+                    <div className="space-y-4">
+                        <p className="text-zinc-600">Placa do Veículo:</p>
+                        <p className="text-2xl font-bold text-zinc-800">{checkingOutVehicle.id}</p>
+
+                        <div className="border-t border-zinc-200 pt-4 mt-4">
+                            <p className="text-zinc-600">Valor a pagar:</p>
+                            <p className="font-bold text-3xl text-primary-900">
+                                R$ 25,00
+                            </p>
+                        </div>
+
+                        <button
+                            onClick={handleConfirmCheckout}
+                            disabled={checkOutMutation.isPending}
+                            className="w-full py-3 mt-4 rounded-full font-bold text-white bg-primary-900 hover:bg-primary-800 disabled:bg-zinc-400"
+                        >
+                            {checkOutMutation.isPending ? 'Confirmando...' : 'Confirmar Saída'}
+                        </button>
+                    </div>
+                )}
             </Modal>
         </div>
     )

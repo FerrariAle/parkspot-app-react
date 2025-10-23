@@ -11,6 +11,7 @@ export default function Header() {
                 <div className="flex items-center gap-6">
                     <NavLink to="/" >Pátio</NavLink>
                     <NavLink to="/history" >Histórico</NavLink>
+                    <NavLink to="/analytics" >Análise</NavLink>
                     {user && (
                         <div className="flex items-center gap-3">
                             <img src={user.image} alt="Avatar" className="w-8 h-8 rounded-full" />
